@@ -95,6 +95,13 @@ type Notebook struct {
 
 	// Deleted indicates whether the notebook has been deleted.
 	Deleted bool `json:"deleted"`
+
+	// IsPrivate is true when only the notebook's access list can see it.
+	IsPrivate bool `json:"isPrivate"`
+
+	// LockdownID identifies the access list of a private notebook, 0 when there
+	// is none. Read the list with LockdownGet.
+	LockdownID int64 `json:"lockdownId"`
 }
 
 // NotebookUpdateRequestPath contains the path parameters for creating a
@@ -130,6 +137,13 @@ type NotebookCreateRequest struct {
 
 	// TagIDs is the list of tags associated with the notebook.
 	TagIDs []int64 `json:"tagIds,omitempty"`
+
+	// Private set to true limits who can see the notebook to GrantAccessTo.
+	Private *bool `json:"isPrivate,omitempty"`
+
+	// GrantAccessTo is who can see the notebook when Private is true. Users
+	// must be on the project; an invalid list is rejected.
+	GrantAccessTo *UserGroups `json:"privacy,omitempty"`
 }
 
 // NewNotebookCreateRequest creates a new NotebookCreateRequest with the
@@ -232,6 +246,14 @@ type NotebookUpdateRequest struct {
 
 	// TagIDs is the list of tags associated with the notebook.
 	TagIDs []int64 `json:"tagIds,omitempty"`
+
+	// Private set to true limits who can see the notebook to GrantAccessTo;
+	// false makes it visible to everyone on the project.
+	Private *bool `json:"isPrivate,omitempty"`
+
+	// GrantAccessTo is who can see the notebook when Private is true. It
+	// replaces the current list; omitted, a private notebook keeps its list.
+	GrantAccessTo *UserGroups `json:"privacy,omitempty"`
 }
 
 // NewNotebookUpdateRequest creates a new NotebookUpdateRequest with the

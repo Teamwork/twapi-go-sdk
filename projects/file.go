@@ -179,7 +179,8 @@ type File struct {
 	// Status is the storage state of the file.
 	Status FileStatus `json:"status"`
 
-	// IsPrivate is 1 when the file is hidden from client users, 0 otherwise.
+	// IsPrivate is 0 when everyone on the project can see the file, and 1 when
+	// only its access list can.
 	IsPrivate int64 `json:"isPrivate"`
 
 	// IsLocked indicates whether the file is locked against new versions.
@@ -255,6 +256,9 @@ type File struct {
 	// Shareable indicates whether a public sharing link can be created for the
 	// file.
 	Shareable *bool `json:"shareable,omitempty"`
+
+	// LockdownID identifies the access list of a private file. Read the list with LockdownGet.
+	LockdownID *int64 `json:"lockdownId"`
 }
 
 // FileCreateRequestPath contains the path parameters for creating a file.
@@ -289,7 +293,8 @@ type FileCreateRequest struct {
 	// Description is an optional description of the file.
 	Description *string `json:"description,omitempty"`
 
-	// Private hides the file from client users.
+	// Private set to true limits who can see the file to GrantAccessTo; false
+	// makes it public. Omitted, the file follows the project's default privacy.
 	Private *bool `json:"private,omitempty"`
 
 	// CategoryID files the upload under an existing file category.
@@ -311,6 +316,11 @@ type FileCreateRequest struct {
 	// NotifyCurrentUser indicates whether the user adding the file should be
 	// notified about it. If not provided, it defaults to false.
 	NotifyCurrentUser *bool `json:"notifyCurrentUser,omitempty"`
+
+	// GrantAccessTo is who can see the file when Private is true; it is ignored
+	// otherwise. Users must be on the project. Omitted, a private file is private
+	// to the owner company. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewFileCreateRequest creates a new FileCreateRequest with the provided

@@ -63,6 +63,12 @@ type Tasklist struct {
 	// Status is the status of the tasklist. It can be "new", "reopened",
 	// "completed" or "deleted".
 	Status string `json:"status"`
+
+	// IsPrivate is true when only the tasklist's access list can see it.
+	IsPrivate bool `json:"isPrivate"`
+
+	// LockdownID identifies the access list of a private tasklist. Read the list with LockdownGet.
+	LockdownID *int64 `json:"lockdownId"`
 }
 
 // TasklistUpdateRequestPath contains the path parameters for creating a
@@ -90,6 +96,14 @@ type TasklistCreateRequest struct {
 	// MilestoneID is an optional ID of the milestone associated with the
 	// tasklist.
 	MilestoneID *int64 `json:"milestone-Id,omitempty"`
+
+	// Private set to true limits who can see the tasklist to GrantAccessTo.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the tasklist when Private is true; it is
+	// ignored otherwise. Users must be on the project. Omitted, a private tasklist
+	// is private to the owner company. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewTasklistCreateRequest creates a new TasklistCreateRequest with the
@@ -184,6 +198,16 @@ type TasklistUpdateRequest struct {
 
 	// MilestoneID is the ID of the milestone associated with the tasklist.
 	MilestoneID *int64 `json:"milestone-Id,omitempty"`
+
+	// Private set to true limits who can see the tasklist to GrantAccessTo; false
+	// makes it visible to everyone on the project.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the tasklist when Private is true; it is
+	// ignored otherwise. Users must be on the project. Omitted with Private true,
+	// the list is reset to the owner company. A tasklist holding an explicitly
+	// private task cannot be made private. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewTasklistUpdateRequest creates a new TasklistUpdateRequest with the
