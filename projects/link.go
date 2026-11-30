@@ -82,6 +82,13 @@ type Link struct {
 
 	// UpdatedAt is the date and time when the link was last updated.
 	UpdatedAt *time.Time `json:"updated-date"`
+
+	// Private is 1 when only the link's access list can see it, 0 otherwise.
+	Private LegacyNumber `json:"private"`
+
+	// LockdownID identifies the access list of a private link, 0 when there is
+	// none. It can remain set after the link is made public. Read the list with LockdownGet.
+	LockdownID LegacyOptionalNumber `json:"lockdownId"`
 }
 
 // linkNotifier is an interface that represents the different options for
@@ -171,6 +178,14 @@ type LinkCreateRequest struct {
 	// new link. It can be a LinkNotifyAll, or LinkNotifyGroup. If not provided,
 	// no notifications will be sent.
 	Notify linkNotifier `json:"notify,omitempty"`
+
+	// Private set to true limits who can see the link to GrantAccessTo.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the link when Private is true; it is ignored
+	// otherwise. Users must be on the project. Omitted, a private link is private
+	// to the owner company. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewLinkCreateRequest creates a new LinkCreateRequest with the provided
@@ -282,6 +297,16 @@ type LinkUpdateRequest struct {
 	// new link. It can be a LinkNotifyAll, or LinkNotifyGroup. If not provided,
 	// no notifications will be sent.
 	Notify linkNotifier `json:"notify,omitempty"`
+
+	// Private set to true limits who can see the link to GrantAccessTo; false
+	// makes it visible to everyone on the project.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the link when Private is true; it is ignored
+	// otherwise. Users must be on the project. Omitted on a private link, the
+	// endpoint resets the list to the owner company on any update, so send the
+	// current list to keep it. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewLinkUpdateRequest creates a new LinkUpdateRequest with the provided

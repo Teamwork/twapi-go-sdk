@@ -156,6 +156,14 @@ type Task struct {
 	// Status is the status of the task. It can be "new", "reopened", "completed"
 	// or "deleted".
 	Status string `json:"status"`
+
+	// IsPrivate is 0 when everyone on the project can see the task, 1 when only
+	// its access list can, and 2 when it takes the privacy of its tasklist or
+	// parent task.
+	IsPrivate int64 `json:"isPrivate"`
+
+	// Lockdown is the access list of a private task. Read the list with LockdownGet.
+	Lockdown *twapi.Relationship `json:"lockdown"`
 }
 
 // TaskOptions contains extra behaviour parameters when creating or updating a
@@ -359,6 +367,15 @@ type TaskCreateRequest struct {
 	// CompleteFollowers is the list of users, teams or clients/companies that
 	// will receive notifications when the task is completed.
 	CompleteFollowers UserGroups `json:"completeFollowers,omitzero"`
+
+	// Private set to true limits who can see the task to GrantAccessTo. A task
+	// in a private tasklist, or a subtask of a private task, takes its parent's
+	// privacy and ignores this.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the task when Private is true. Users must be
+	// on the project, and an invalid list falls back to the owner company.
+	GrantAccessTo *UserGroups `json:"grantAccessTo,omitempty"`
 }
 
 // NewTaskCreateRequest creates a new TaskCreateRequest with the provided name
@@ -522,6 +539,16 @@ type TaskUpdateRequest struct {
 	// CompleteFollowers is the list of users, teams or clients/companies that
 	// will receive notifications when the task is completed.
 	CompleteFollowers *UserGroups `json:"completeFollowers,omitempty"`
+
+	// Private set to true limits who can see the task to GrantAccessTo; false
+	// makes it visible to everyone on the project. A task in a private tasklist,
+	// or a subtask of a private task, keeps its parent's privacy.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the task when Private is true. It replaces
+	// the current list; omitted, a private task keeps its list. Users must be
+	// on the project, and an invalid list falls back to the owner company.
+	GrantAccessTo *UserGroups `json:"grantAccessTo,omitempty"`
 }
 
 // NewTaskUpdateRequest creates a new TaskUpdateRequest with the

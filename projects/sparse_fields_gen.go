@@ -129,6 +129,8 @@ const (
 	CommentFieldDeletedBy    CommentField = "deletedBy"
 	CommentFieldDeletedAt    CommentField = "dateDeleted"
 	CommentFieldFiles        CommentField = "files"
+	CommentFieldIsPrivate    CommentField = "isPrivate"
+	CommentFieldLockdownID   CommentField = "lockdownID"
 )
 
 // CommentSideloadField identifies a JSON-tagged attribute of CommentSideload usable for v3 sparse fieldsets.
@@ -249,6 +251,7 @@ const (
 	FileFieldRelatedItems        FileField = "relatedItems"
 	FileFieldCommentsCount       FileField = "commentsCount"
 	FileFieldShareable           FileField = "shareable"
+	FileFieldLockdownID          FileField = "lockdownId"
 )
 
 // JobRoleField identifies a JSON-tagged attribute of JobRole usable for v3 sparse fieldsets.
@@ -284,6 +287,8 @@ const (
 	LinkFieldCreatedAt       LinkField = "created-date"
 	LinkFieldUpdatedByUserID LinkField = "updated-by-userId"
 	LinkFieldUpdatedAt       LinkField = "updated-date"
+	LinkFieldPrivate         LinkField = "private"
+	LinkFieldLockdownID      LinkField = "lockdownId"
 )
 
 // MessageField identifies a JSON-tagged attribute of Message usable for v3 sparse fieldsets.
@@ -298,6 +303,7 @@ const (
 	MessageFieldLastReply       MessageField = "lastReply"
 	MessageFieldLastReplyStatus MessageField = "replyStatus"
 	MessageFieldStatus          MessageField = "status"
+	MessageFieldLockdown        MessageField = "lockdown"
 	MessageFieldBody            MessageField = "body"
 	MessageFieldAuthor          MessageField = "author"
 	MessageFieldMessage         MessageField = "message"
@@ -343,6 +349,8 @@ const (
 	MilestoneFieldCompletedBy        MilestoneField = "completedBy"
 	MilestoneFieldCompleted          MilestoneField = "completed"
 	MilestoneFieldStatus             MilestoneField = "status"
+	MilestoneFieldPrivate            MilestoneField = "private"
+	MilestoneFieldLockdownID         MilestoneField = "lockdownId"
 )
 
 // NotebookField identifies a JSON-tagged attribute of Notebook usable for v3 sparse fieldsets.
@@ -364,6 +372,8 @@ const (
 	NotebookFieldDeletedAt   NotebookField = "deletedAt"
 	NotebookFieldDeletedBy   NotebookField = "deletedBy"
 	NotebookFieldDeleted     NotebookField = "deleted"
+	NotebookFieldIsPrivate   NotebookField = "isPrivate"
+	NotebookFieldLockdownID  NotebookField = "lockdownId"
 )
 
 // ProjectBudgetField identifies a JSON-tagged attribute of ProjectBudget usable for v3 sparse fieldsets.
@@ -520,6 +530,8 @@ const (
 	TaskFieldCompletedBy            TaskField = "completedBy"
 	TaskFieldCompletedAt            TaskField = "completedAt"
 	TaskFieldStatus                 TaskField = "status"
+	TaskFieldIsPrivate              TaskField = "isPrivate"
+	TaskFieldLockdown               TaskField = "lockdown"
 )
 
 // TasklistBudgetField identifies a JSON-tagged attribute of TasklistBudget usable for v3 sparse fieldsets.
@@ -571,6 +583,8 @@ const (
 	TasklistFieldCreatedAt   TasklistField = "createdAt"
 	TasklistFieldUpdatedAt   TasklistField = "updatedAt"
 	TasklistFieldStatus      TasklistField = "status"
+	TasklistFieldIsPrivate   TasklistField = "isPrivate"
+	TasklistFieldLockdownID  TasklistField = "lockdownId"
 )
 
 // TeamField identifies a JSON-tagged attribute of Team usable for v3 sparse fieldsets.

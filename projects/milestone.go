@@ -90,6 +90,12 @@ type Milestone struct {
 	// Status is the status of the milestone. It can be "new", "reopened",
 	// "completed" or "deleted".
 	Status string `json:"status"`
+
+	// Private is true when only the milestone's access list can see it.
+	Private bool `json:"private"`
+
+	// LockdownID identifies the access list of a private milestone. Read the list with LockdownGet.
+	LockdownID *int64 `json:"lockdownId,omitempty"`
 }
 
 // MilestoneUpdateRequestPath contains the path parameters for creating a
@@ -133,6 +139,15 @@ type MilestoneCreateRequest struct {
 	// alongside a user is discarded silently, leaving a created milestone whose
 	// assignees are only the users, companies and teams that were sent.
 	Assignees LegacyUserGroups `json:"responsible-party-ids"`
+
+	// Private set to true limits who can see the milestone to GrantAccessTo.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the milestone when Private is true; it is
+	// ignored otherwise. Users must be on the project. Omitted, a private
+	// milestone is private to the owner company. Assignees are added to the list.
+	// JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewMilestoneCreateRequest creates a new MilestoneCreateRequest with the
@@ -252,6 +267,15 @@ type MilestoneUpdateRequest struct {
 	// job role sent alongside a user is discarded silently, so only the users,
 	// companies and teams that were sent take effect.
 	Assignees *LegacyUserGroups `json:"responsible-party-ids,omitempty"`
+
+	// Private set to true limits who can see the milestone to GrantAccessTo; false
+	// makes it visible to everyone on the project.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the milestone when Private is true; it is
+	// ignored otherwise. Users must be on the project. Omitted with Private true,
+	// the list is reset to the owner company. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewMilestoneUpdateRequest creates a new MilestoneUpdateRequest with the

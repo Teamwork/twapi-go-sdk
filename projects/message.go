@@ -84,6 +84,10 @@ type Message struct {
 	// visible to the team, or if it has been set aside for reference or removed
 	// from view.
 	Status MessageStatus `json:"status"`
+
+	// Lockdown is the access list of a private message, and nil when everyone
+	// on the project can see it. Replies share it. Read the list with LockdownGet.
+	Lockdown *twapi.Relationship `json:"lockdown"`
 }
 
 // MessageUpdateRequestPath contains the path parameters for creating a
@@ -177,6 +181,15 @@ type MessageCreateRequest struct {
 	// PendingFileAttachments are files uploaded with PendingFileCreate that will
 	// be attached to the message. Attaching consumes the references.
 	PendingFileAttachments []PendingFileRef `json:"pendingFileAttachments,omitempty"`
+
+	// Private set to true limits who can see the message to GrantAccessTo. Replies
+	// always have the privacy of their message.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the message when Private is true; it is ignored
+	// otherwise. Users must be on the project. Omitted, a private message is
+	// private to the owner company. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewMessageCreateRequest creates a new MessageCreateRequest with the provided
@@ -296,6 +309,15 @@ type MessageUpdateRequest struct {
 	// be attached to the message. Attaching consumes the references, and is
 	// additive: files already attached to the message are left alone.
 	PendingFileAttachments []PendingFileRef `json:"pendingFileAttachments,omitempty"`
+
+	// Private set to true limits who can see the message to GrantAccessTo; false
+	// makes it visible to everyone on the project.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the message when Private is true; it is ignored
+	// otherwise. Users must be on the project. Omitted, a private message keeps
+	// its list. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewMessageUpdateRequest creates a new MessageUpdateRequest with the provided

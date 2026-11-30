@@ -65,6 +65,32 @@ func (n *LegacyNumber) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// LegacyOptionalNumber is a LegacyNumber the API may leave blank. It reads ""
+// and null as 0, and encodes 0 back as "".
+type LegacyOptionalNumber int64
+
+// MarshalJSON encodes the LegacyOptionalNumber as a string, "" when unset.
+func (n LegacyOptionalNumber) MarshalJSON() ([]byte, error) {
+	if n == 0 {
+		return []byte(`""`), nil
+	}
+	return LegacyNumber(n).MarshalJSON()
+}
+
+// UnmarshalJSON decodes a JSON string or number into a LegacyOptionalNumber.
+func (n *LegacyOptionalNumber) UnmarshalJSON(data []byte) error {
+	if s := string(data); s == `""` || s == "null" {
+		*n = 0
+		return nil
+	}
+	var v LegacyNumber
+	if err := v.UnmarshalJSON(data); err != nil {
+		return err
+	}
+	*n = LegacyOptionalNumber(v)
+	return nil
+}
+
 // LegacyNumericList is a type alias for a slice of int64, used to represent a
 // list of numeric values in the API.
 type LegacyNumericList []int64

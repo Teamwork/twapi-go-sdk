@@ -87,6 +87,15 @@ type Comment struct {
 	// Files is the list of files attached to this comment, each referencing a
 	// file by ID. Read one with FileGet or fetch its content with FileDownload.
 	Files []twapi.Relationship `json:"files"`
+
+	// IsPrivate is 0 when everyone who can see the commented item can see the
+	// comment, 1 when only its access list can, and 2 when it takes the privacy
+	// of the commented item.
+	IsPrivate int64 `json:"isPrivate"`
+
+	// LockdownID identifies the access list of a private comment, 0 when there
+	// is none. Read the list with LockdownGet.
+	LockdownID int64 `json:"lockdownID"`
 }
 
 // CommentSideload contains minimal information about a comment, used for
@@ -236,6 +245,16 @@ type CommentCreateRequest struct {
 	// PendingFileAttachments are files uploaded with PendingFileCreate that will
 	// be attached to the comment. Attaching consumes the references.
 	PendingFileAttachments []PendingFileRef `json:"pendingFileAttachments,omitempty"`
+
+	// Private set to true limits who can see the comment to GrantAccessTo. A
+	// comment on a private item takes its parent's privacy and ignores this.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the comment when Private is true; it is ignored
+	// otherwise. Users must be on the project. Omitted, a private comment is
+	// private to the owner company. The create route reads this key in camelCase,
+	// unlike the update route. JobRoleIDs is not accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grantAccessTo,omitempty"`
 }
 
 // NewCommentCreateRequestInFileVersion creates a new CommentCreateRequest with
@@ -413,6 +432,17 @@ type CommentUpdateRequest struct {
 	// be attached to the comment. Attaching consumes the references, and is
 	// additive: files already attached to the comment are left alone.
 	PendingFileAttachments []PendingFileRef `json:"pendingFileAttachments,omitempty"`
+
+	// Private set to true limits who can see the comment to GrantAccessTo; false
+	// makes it visible to everyone on the project. A comment that inherits its
+	// parent's privacy ignores this.
+	Private *bool `json:"private,omitempty"`
+
+	// GrantAccessTo is who can see the comment when Private is true; it is ignored
+	// otherwise. Users must be on the project. Send it whenever Private is true:
+	// the endpoint rejects Private true without a list. JobRoleIDs is not
+	// accepted.
+	GrantAccessTo *LegacyUserGroups `json:"grant-access-to,omitempty"`
 }
 
 // NewCommentUpdateRequest creates a new CommentUpdateRequest with the
