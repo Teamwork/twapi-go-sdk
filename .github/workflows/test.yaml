@@ -63,6 +63,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # All runs share one live account, so run one at a time.
+    concurrency:
+      group: twapi-live-server
+      cancel-in-progress: false
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -74,7 +79,14 @@ jobs:
           go-version-file: go.mod
 
       - name: Test
-        run: go test -v  ./...
+        # The live server can briefly miss data written a moment ago, so rerun
+        # only the tests that failed. A real failure fails every attempt.
+        run: >-
+          go run gotest.tools/gotestsum@v1.13.0
+          --format standard-verbose
+          --packages ./...
+          --rerun-fails=2
+          --rerun-fails-max-failures=30
         env:
           TWAPI_SERVER: https://tw-test-eu.rafael.net.br
           TWAPI_TOKEN: ${{ secrets.TWAPI_TOKEN }}
