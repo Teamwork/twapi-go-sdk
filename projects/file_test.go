@@ -284,9 +284,24 @@ func TestFileCreateAutoNewVersionResolvesTheFile(t *testing.T) {
 		wantVersionID:  8,
 		wantPaths:      []string{createPath, versionPath, filePath},
 	}, {
+		name:           "new version, and a file with its number is in a template the caller cannot access",
+		autoNewVersion: new(true),
+		versionStatus:  http.StatusOK,
+		versionBody:    version(7, 2, projectID),
+		fileStatus:     http.StatusForbidden,
+		wantID:         7,
+		wantVersionID:  8,
+		wantPaths:      []string{createPath, versionPath, filePath},
+	}, {
 		name:           "new file, no version has its number",
 		autoNewVersion: new(true),
 		versionStatus:  http.StatusNotFound,
+		wantID:         8,
+		wantPaths:      []string{createPath, versionPath},
+	}, {
+		name:           "new file, the version with its number is hidden from the caller",
+		autoNewVersion: new(true),
+		versionStatus:  http.StatusForbidden,
 		wantID:         8,
 		wantPaths:      []string{createPath, versionPath},
 	}, {

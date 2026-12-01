@@ -427,9 +427,17 @@ func resolveFileCreateVersion(
 ) error {
 	id := int64(resp.ID)
 
+	// The caller just uploaded into this project, so a record it cannot see is
+	// not the upload. The file route answers 403 for a file in a project
+	// template the caller cannot access, and 404 for any other hidden file.
+	hidden := func(err error) bool {
+		httpErr, _ := errors.AsType[*twapi.HTTPError](err)
+		return httpErr.NotFound() || (httpErr != nil && httpErr.StatusCode == http.StatusForbidden)
+	}
+
 	version, err := FileVersionGet(ctx, engine, NewFileVersionGetRequest(id))
-	switch httpErr, _ := errors.AsType[*twapi.HTTPError](err); {
-	case httpErr.NotFound():
+	switch {
+	case hidden(err):
 		return nil
 	case err != nil:
 		return err
@@ -443,8 +451,8 @@ func resolveFileCreateVersion(
 	// higher ID; a new version is the newest one, so a file with its number
 	// cannot have a higher one.
 	file, err := FileGet(ctx, engine, NewFileGetRequest(id))
-	switch httpErr, _ := errors.AsType[*twapi.HTTPError](err); {
-	case httpErr.NotFound():
+	switch {
+	case hidden(err):
 	case err != nil:
 		return err
 	case file.File.Version.ID > id:
