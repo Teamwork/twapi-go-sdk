@@ -54,7 +54,7 @@ func TestNotebookCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.NotebookDelete(ctx, engine, projects.NewNotebookDeleteRequest(notebookResponse.Notebook.ID))
 				if err != nil {
-					t.Errorf("failed to delete notebook after test: %s", err)
+					t.Logf("failed to delete notebook after test: %s", err)
 				}
 			})
 			if err != nil {

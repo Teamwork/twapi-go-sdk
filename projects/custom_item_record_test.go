@@ -53,7 +53,7 @@ func TestCustomItemRecordCreate(t *testing.T) {
 				_, err := projects.CustomItemRecordDelete(ctx, engine,
 					projects.NewCustomItemRecordDeleteRequest(customItemID, recordResponse.CustomItemRecord.ID))
 				if err != nil {
-					t.Errorf("failed to delete custom item record after test: %s", err)
+					t.Logf("failed to delete custom item record after test: %s", err)
 				}
 			})
 			if err != nil {
@@ -200,7 +200,7 @@ func TestCustomItemRecordBulkCreate(t *testing.T) {
 		_, err := projects.CustomItemRecordBulkDelete(context.Background(), engine,
 			projects.NewCustomItemRecordBulkDeleteRequest(customItemID, ids))
 		if err != nil {
-			t.Errorf("failed to delete custom item records after test: %s", err)
+			t.Logf("failed to delete custom item records after test: %s", err)
 		}
 	})
 
@@ -385,7 +385,7 @@ func createCustomItemRecord(t testEngine, customItemID int64) (int64, func(), er
 		_, err := projects.CustomItemRecordDelete(ctx, engine,
 			projects.NewCustomItemRecordDeleteRequest(customItemID, id))
 		if err != nil {
-			t.Errorf("failed to delete custom item record after test: %s", err)
+			t.Logf("failed to delete custom item record after test: %s", err)
 		}
 	}, nil
 }

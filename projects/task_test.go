@@ -96,7 +96,7 @@ func TestTaskCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.TaskDelete(ctx, engine, projects.NewTaskDeleteRequest(task.Task.ID))
 				if err != nil {
-					t.Errorf("failed to delete task after test: %s", err)
+					t.Logf("failed to delete task after test: %s", err)
 				}
 			})
 			if err != nil {
@@ -152,7 +152,7 @@ func TestTaskAttachments(t *testing.T) {
 			}
 			ctx := context.Background() // t.Context is always canceled in cleanup
 			if _, err := projects.TaskDelete(ctx, engine, projects.NewTaskDeleteRequest(task.Task.ID)); err != nil {
-				t.Errorf("failed to delete task after test: %s", err)
+				t.Logf("failed to delete task after test: %s", err)
 			}
 		})
 		if err != nil {

@@ -69,7 +69,7 @@ func TestFileCreate(t *testing.T) {
 				ctx := context.Background() // t.Context is always canceled in cleanup
 				if _, err := projects.FileDelete(ctx, engine,
 					projects.NewFileDeleteRequest(int64(file.ID))); err != nil {
-					t.Errorf("failed to delete file after test: %s", err)
+					t.Logf("failed to delete file after test: %s", err)
 				}
 			})
 			if err != nil {

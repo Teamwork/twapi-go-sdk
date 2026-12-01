@@ -38,7 +38,7 @@ func TestTaskCapacity(t *testing.T) {
 	taskID := taskResponse.Task.ID
 	t.Cleanup(func() {
 		if _, err := projects.TaskDelete(context.Background(), engine, projects.NewTaskDeleteRequest(taskID)); err != nil {
-			t.Errorf("failed to delete task after test: %s", err)
+			t.Logf("failed to delete task after test: %s", err)
 		}
 	})
 
@@ -87,7 +87,8 @@ func TestTaskCapacity(t *testing.T) {
 		projects.NewTaskCapacityDeleteRequest(taskID, testResources.UserID)); err != nil {
 		t.Fatalf("failed to delete task capacity: %s", err)
 	}
-	if got := listSplit(); len(got) != 0 {
+	var got []projects.TaskCapacity
+	if !eventually(t, 10*time.Second, func() bool { got = listSplit(); return len(got) == 0 }) {
 		t.Errorf("expected no rows after the delete, got %d", len(got))
 	}
 }

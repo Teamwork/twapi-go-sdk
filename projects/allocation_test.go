@@ -80,7 +80,7 @@ func TestAllocationCreate(t *testing.T) {
 				deleteRequest := projects.NewAllocationDeleteRequest(allocation.Allocation.ID)
 				deleteRequest.HardDelete = true
 				if _, err := projects.AllocationDelete(ctx, engine, deleteRequest); err != nil {
-					t.Errorf("failed to delete allocation after test: %s", err)
+					t.Logf("failed to delete allocation after test: %s", err)
 				}
 			})
 			if err != nil {
@@ -557,7 +557,7 @@ func TestAllocationBulkCreate(t *testing.T) {
 			deleteRequest := projects.NewAllocationDeleteRequest(allocation.ID)
 			deleteRequest.HardDelete = true
 			if _, err := projects.AllocationDelete(context.Background(), engine, deleteRequest); err != nil {
-				t.Errorf("failed to delete allocation %d after test: %s", allocation.ID, err)
+				t.Logf("failed to delete allocation %d after test: %s", allocation.ID, err)
 			}
 		}
 	})

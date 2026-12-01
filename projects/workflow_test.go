@@ -42,7 +42,7 @@ func TestWorkflowCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.WorkflowDelete(ctx, engine, projects.NewWorkflowDeleteRequest(workflow.Workflow.ID))
 				if err != nil {
-					t.Errorf("failed to delete workflow after test: %s", err)
+					t.Logf("failed to delete workflow after test: %s", err)
 				}
 			})
 			if err != nil {

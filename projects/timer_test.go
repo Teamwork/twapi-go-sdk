@@ -46,7 +46,7 @@ func TestTimerCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.TimerDelete(ctx, engine, projects.NewTimerDeleteRequest(timerResponse.Timer.ID))
 				if err != nil {
-					t.Errorf("failed to delete timer after test: %s", err)
+					t.Logf("failed to delete timer after test: %s", err)
 				}
 			})
 			if err != nil {

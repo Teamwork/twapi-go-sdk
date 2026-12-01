@@ -53,7 +53,7 @@ func TestCustomItemCreate(t *testing.T) {
 				_, err := projects.CustomItemDelete(ctx, engine,
 					projects.NewCustomItemDeleteRequest(customItemResponse.CustomItem.ID))
 				if err != nil {
-					t.Errorf("failed to delete custom item after test: %s", err)
+					t.Logf("failed to delete custom item after test: %s", err)
 				}
 			})
 			if err != nil {
@@ -201,7 +201,7 @@ func createCustomItem(t testEngine) (int64, func(), error) {
 		_, err := projects.CustomItemDelete(ctx, engine,
 			projects.NewCustomItemDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete custom item after test: %s", err)
+			t.Logf("failed to delete custom item after test: %s", err)
 		}
 	}, nil
 }

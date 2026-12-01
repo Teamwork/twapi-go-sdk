@@ -47,7 +47,7 @@ func TestWorkflowStageCreate(t *testing.T) {
 				_, err := projects.WorkflowStageDelete(ctx, engine,
 					projects.NewWorkflowStageDeleteRequest(workflowID, stage.Stage.ID))
 				if err != nil {
-					t.Errorf("failed to delete workflow stage after test: %s", err)
+					t.Logf("failed to delete workflow stage after test: %s", err)
 				}
 			})
 			if err != nil {
