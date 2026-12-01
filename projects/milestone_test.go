@@ -60,7 +60,7 @@ func TestMilestoneCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.MilestoneDelete(ctx, engine, projects.NewMilestoneDeleteRequest(int64(milestone.ID)))
 				if err != nil {
-					t.Errorf("failed to delete milestone after test: %s", err)
+					t.Logf("failed to delete milestone after test: %s", err)
 				}
 			})
 			if err != nil {

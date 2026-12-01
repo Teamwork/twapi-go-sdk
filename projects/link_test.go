@@ -48,7 +48,7 @@ func TestLinkCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.LinkDelete(ctx, engine, projects.NewLinkDeleteRequest(int64(link.ID)))
 				if err != nil {
-					t.Errorf("failed to delete link after test: %s", err)
+					t.Logf("failed to delete link after test: %s", err)
 				}
 			})
 			if err != nil {

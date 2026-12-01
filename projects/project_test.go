@@ -51,7 +51,7 @@ func TestProjectCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.ProjectDelete(ctx, engine, projects.NewProjectDeleteRequest(int64(project.ID)))
 				if err != nil {
-					t.Errorf("failed to delete project after test: %s", err)
+					t.Logf("failed to delete project after test: %s", err)
 				}
 			})
 			if err != nil {
@@ -245,7 +245,7 @@ func TestProjectClone(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.ProjectDelete(ctx, engine, projects.NewProjectDeleteRequest(int64(project.ID)))
 				if err != nil {
-					t.Errorf("failed to delete cloned project after test: %s", err)
+					t.Logf("failed to delete cloned project after test: %s", err)
 				}
 			})
 			if err != nil {

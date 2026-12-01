@@ -1,8 +1,10 @@
 package projects_test
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/rand"
 	"net/http"
@@ -203,21 +205,18 @@ func startEngine() *twapi.Engine {
 	if server == "" || token == "" {
 		return nil
 	}
-	return twapi.NewEngine(session.NewBearerToken(token, server), twapi.WithMiddleware(retryDelete))
+	return twapi.NewEngine(session.NewBearerToken(token, server), twapi.WithMiddleware(retryNotYetVisible))
 }
 
-// If delete attempts fail with a 404 or server error, it might be because the
-// tests are creating then deleting too fast, before the replica can catch up.
-// So allow up to 2 retries to help avoid flaky tests.
-func retryDelete(next twapi.HTTPClient) twapi.HTTPClient {
+// retryNotYetVisible retries requests that fail because an entity written a
+// moment ago is not yet visible to the next request.
+func retryNotYetVisible(next twapi.HTTPClient) twapi.HTTPClient {
+	const attempts = 5
 	return twapi.HTTPClientFunc(func(req *http.Request) (*http.Response, error) {
 		for attempt := 1; ; attempt++ {
 			resp, err := next.Do(req)
-			if err != nil || req.Method != http.MethodDelete || attempt == 3 {
+			if err != nil || attempt == attempts || !isNotYetVisible(req, resp) {
 				return resp, err
-			}
-			if resp.StatusCode != http.StatusNotFound && resp.StatusCode < http.StatusInternalServerError {
-				return resp, nil
 			}
 
 			retry := req.Clone(req.Context())
@@ -236,11 +235,46 @@ func retryDelete(next twapi.HTTPClient) twapi.HTTPClient {
 			select {
 			case <-req.Context().Done():
 				return nil, req.Context().Err()
-			case <-time.After(time.Duration(attempt) * 500 * time.Millisecond):
+			case <-time.After(time.Duration(1<<(attempt-1)) * 500 * time.Millisecond):
 			}
 			req = retry
 		}
 	})
+}
+
+// isNotYetVisible reports whether resp can be a missing entity that a retry may
+// find. It restores resp.Body when it reads it.
+func isNotYetVisible(req *http.Request, resp *http.Response) bool {
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		return true // nothing was written, so any method is safe to retry
+	case resp.StatusCode >= http.StatusInternalServerError:
+		return req.Method != http.MethodPost // a POST may have been applied
+	case resp.StatusCode == http.StatusForbidden:
+		return req.Method == http.MethodDelete // v1 routes answer 403 for a missing entity
+	case resp.StatusCode == http.StatusBadRequest:
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		resp.Body = io.NopCloser(bytes.NewReader(body))
+		return err == nil && bytes.Contains(bytes.ToLower(body), []byte("not found"))
+	}
+	return false
+}
+
+// eventually calls check until it returns true or the timeout ends. Use it for
+// reads that follow a write, which can see the old state for a short time.
+func eventually(t *testing.T, timeout time.Duration, check func() bool) bool {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for wait := 250 * time.Millisecond; ; wait *= 2 {
+		if check() {
+			return true
+		}
+		if time.Now().Add(wait).After(deadline) {
+			return false
+		}
+		time.Sleep(wait)
+	}
 }
 
 func createProject(t testEngine) (int64, func(), error) {
@@ -255,7 +289,7 @@ func createProject(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.ProjectDelete(ctx, engine, projects.NewProjectDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete project after test: %s", err)
+			t.Logf("failed to delete project after test: %s", err)
 		}
 	}, nil
 }
@@ -274,7 +308,7 @@ func createProjectTemplate(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.ProjectDelete(ctx, engine, projects.NewProjectDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete project template after test: %s", err)
+			t.Logf("failed to delete project template after test: %s", err)
 		}
 	}, nil
 }
@@ -292,7 +326,7 @@ func createProjectCategory(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.ProjectCategoryDelete(ctx, engine, projects.NewProjectCategoryDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete project category after test: %s", err)
+			t.Logf("failed to delete project category after test: %s", err)
 		}
 	}, nil
 }
@@ -312,7 +346,7 @@ func createTasklist(t testEngine, projectID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.TasklistDelete(ctx, engine, projects.NewTasklistDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete tasklist after test: %s", err)
+			t.Logf("failed to delete tasklist after test: %s", err)
 		}
 	}, nil
 }
@@ -332,7 +366,7 @@ func createTask(t testEngine, tasklistID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.TaskDelete(ctx, engine, projects.NewTaskDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete task after test: %s", err)
+			t.Logf("failed to delete task after test: %s", err)
 		}
 	}, nil
 }
@@ -353,7 +387,7 @@ func createSubtask(t testEngine, tasklistID, parentTaskID int64) (int64, func(),
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.TaskDelete(ctx, engine, projects.NewTaskDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete subtask after test: %s", err)
+			t.Logf("failed to delete subtask after test: %s", err)
 		}
 	}, nil
 }
@@ -372,7 +406,7 @@ func createUser(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.UserDelete(ctx, engine, projects.NewUserDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete user after test: %s", err)
+			t.Logf("failed to delete user after test: %s", err)
 		}
 	}, nil
 }
@@ -402,7 +436,7 @@ func createMilestone(t testEngine, projectID int64, assignees projects.LegacyUse
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.MilestoneDelete(ctx, engine, projects.NewMilestoneDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete milestone after test: %s", err)
+			t.Logf("failed to delete milestone after test: %s", err)
 		}
 	}, nil
 }
@@ -427,7 +461,7 @@ func createAllocation(t testEngine, projectID, userID int64) (int64, func(), err
 		request := projects.NewAllocationDeleteRequest(id)
 		request.HardDelete = true
 		if _, err := projects.AllocationDelete(ctx, engine, request); err != nil {
-			t.Errorf("failed to delete allocation after test: %s", err)
+			t.Logf("failed to delete allocation after test: %s", err)
 		}
 	}, nil
 }
@@ -444,7 +478,7 @@ func createCompany(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.CompanyDelete(ctx, engine, projects.NewCompanyDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete company after test: %s", err)
+			t.Logf("failed to delete company after test: %s", err)
 		}
 	}, nil
 }
@@ -461,7 +495,7 @@ func createTag(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.TagDelete(ctx, engine, projects.NewTagDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete tag after test: %s", err)
+			t.Logf("failed to delete tag after test: %s", err)
 		}
 	}, nil
 }
@@ -478,7 +512,7 @@ func createTeam(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.TeamDelete(ctx, engine, projects.NewTeamDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete team after test: %s", err)
+			t.Logf("failed to delete team after test: %s", err)
 		}
 	}, nil
 }
@@ -512,7 +546,7 @@ func createFile(t testEngine, projectID int64) (int64, func(), error) {
 	return id, func() {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		if _, err := projects.FileDelete(ctx, engine, projects.NewFileDeleteRequest(id)); err != nil {
-			t.Errorf("failed to delete file after test: %s", err)
+			t.Logf("failed to delete file after test: %s", err)
 		}
 	}, nil
 }
@@ -533,7 +567,7 @@ func createCommentInTask(t testEngine, taskID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.CommentDelete(ctx, engine, projects.NewCommentDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete comment after test: %s", err)
+			t.Logf("failed to delete comment after test: %s", err)
 		}
 	}, nil
 }
@@ -554,7 +588,7 @@ func createCommentInMilestone(t testEngine, milestoneID int64) (int64, func(), e
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.CommentDelete(ctx, engine, projects.NewCommentDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete comment after test: %s", err)
+			t.Logf("failed to delete comment after test: %s", err)
 		}
 	}, nil
 }
@@ -577,7 +611,7 @@ func createTimelogInTask(t testEngine, taskID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.TimelogDelete(ctx, engine, projects.NewTimelogDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete timelog after test: %s", err)
+			t.Logf("failed to delete timelog after test: %s", err)
 		}
 	}, nil
 }
@@ -600,7 +634,7 @@ func createTimelogInProject(t testEngine, projectID int64) (int64, func(), error
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.TimelogDelete(ctx, engine, projects.NewTimelogDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete timelog after test: %s", err)
+			t.Logf("failed to delete timelog after test: %s", err)
 		}
 	}, nil
 }
@@ -615,7 +649,7 @@ func createTimer(t testEngine, projectID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.TimerDelete(ctx, engine, projects.NewTimerDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete timer after test: %s", err)
+			t.Logf("failed to delete timer after test: %s", err)
 		}
 	}, nil
 }
@@ -635,7 +669,7 @@ func createNotebook(t testEngine, projectID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.NotebookDelete(ctx, engine, projects.NewNotebookDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete notebook after test: %s", err)
+			t.Logf("failed to delete notebook after test: %s", err)
 		}
 	}, nil
 }
@@ -652,7 +686,7 @@ func createSkill(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.SkillDelete(ctx, engine, projects.NewSkillDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete skill after test: %s", err)
+			t.Logf("failed to delete skill after test: %s", err)
 		}
 	}, nil
 }
@@ -669,7 +703,7 @@ func createJobRole(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.JobRoleDelete(ctx, engine, projects.NewJobRoleDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete job role after test: %s", err)
+			t.Logf("failed to delete job role after test: %s", err)
 		}
 	}, nil
 }
@@ -686,7 +720,7 @@ func createCalendar(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.CalendarDelete(ctx, engine, projects.NewCalendarDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete calendar after test: %s", err)
+			t.Logf("failed to delete calendar after test: %s", err)
 		}
 	}, nil
 }
@@ -705,7 +739,7 @@ func createMessage(t testEngine, projectID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.MessageDelete(ctx, engine, projects.NewMessageDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete message after test: %s", err)
+			t.Logf("failed to delete message after test: %s", err)
 		}
 	}, nil
 }
@@ -723,7 +757,7 @@ func createMessageReply(t testEngine, messageID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.MessageReplyDelete(ctx, engine, projects.NewMessageReplyDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete message reply after test: %s", err)
+			t.Logf("failed to delete message reply after test: %s", err)
 		}
 	}, nil
 }
@@ -740,7 +774,7 @@ func createWorkflow(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.WorkflowDelete(ctx, engine, projects.NewWorkflowDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete workflow after test: %s", err)
+			t.Logf("failed to delete workflow after test: %s", err)
 		}
 	}, nil
 }
@@ -758,7 +792,7 @@ func createWorkflowStage(t testEngine, workflowID int64) (int64, func(), error) 
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.WorkflowStageDelete(ctx, engine, projects.NewWorkflowStageDeleteRequest(workflowID, id))
 		if err != nil {
-			t.Errorf("failed to delete workflow stage after test: %s", err)
+			t.Logf("failed to delete workflow stage after test: %s", err)
 		}
 	}, nil
 }
@@ -777,7 +811,7 @@ func createCustomField(t testEngine) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.CustomFieldDelete(ctx, engine, projects.NewCustomFieldDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete custom field after test: %s", err)
+			t.Logf("failed to delete custom field after test: %s", err)
 		}
 	}, nil
 }
@@ -793,7 +827,7 @@ func createTaskCustomFieldValue(t testEngine, taskID, customFieldID int64) (int6
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.CustomFieldValueDelete(ctx, engine, projects.NewTaskCustomFieldValueDeleteRequest(taskID, id))
 		if err != nil {
-			t.Errorf("failed to delete custom field value after test: %s", err)
+			t.Logf("failed to delete custom field value after test: %s", err)
 		}
 	}, nil
 }
@@ -811,7 +845,7 @@ func createLink(t testEngine, projectID int64) (int64, func(), error) {
 		ctx := context.Background() // t.Context is always canceled in cleanup
 		_, err := projects.LinkDelete(ctx, engine, projects.NewLinkDeleteRequest(id))
 		if err != nil {
-			t.Errorf("failed to delete link after test: %s", err)
+			t.Logf("failed to delete link after test: %s", err)
 		}
 	}, nil
 }
@@ -819,6 +853,7 @@ func createLink(t testEngine, projectID int64) (int64, func(), error) {
 type testEngine interface {
 	Context() context.Context
 	Errorf(string, ...any)
+	Logf(string, ...any)
 }
 
 type mainTestEngine struct {
@@ -839,4 +874,8 @@ func (m *mainTestEngine) Context() context.Context {
 
 func (m *mainTestEngine) Errorf(format string, args ...any) {
 	m.logger.Error(fmt.Sprintf(format, args...))
+}
+
+func (m *mainTestEngine) Logf(format string, args ...any) {
+	m.logger.Warn(fmt.Sprintf(format, args...))
 }

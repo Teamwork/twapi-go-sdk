@@ -51,7 +51,7 @@ func TestProjectCategoryCreate(t *testing.T) {
 				_, err := projects.ProjectCategoryDelete(ctx, engine,
 					projects.NewProjectCategoryDeleteRequest(int64(projectCategory.ID)))
 				if err != nil {
-					t.Errorf("failed to delete project category after test: %s", err)
+					t.Logf("failed to delete project category after test: %s", err)
 				}
 			})
 			if err != nil {

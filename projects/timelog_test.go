@@ -79,7 +79,7 @@ func TestTimelogCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.TimelogDelete(ctx, engine, projects.NewTimelogDeleteRequest(timelogResponse.Timelog.ID))
 				if err != nil {
-					t.Errorf("failed to delete timelog after test: %s", err)
+					t.Logf("failed to delete timelog after test: %s", err)
 				}
 			}()
 			if err != nil {

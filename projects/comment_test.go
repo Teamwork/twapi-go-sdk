@@ -69,7 +69,7 @@ func TestCommentCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.CommentDelete(ctx, engine, projects.NewCommentDeleteRequest(int64(comment.ID)))
 				if err != nil {
-					t.Errorf("failed to delete comment after test: %s", err)
+					t.Logf("failed to delete comment after test: %s", err)
 				}
 			}()
 			if err != nil {

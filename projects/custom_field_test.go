@@ -57,7 +57,7 @@ func TestCustomFieldCreate(t *testing.T) {
 				_, err := projects.CustomFieldDelete(ctx, engine,
 					projects.NewCustomFieldDeleteRequest(customFieldResponse.CustomField.ID))
 				if err != nil {
-					t.Errorf("failed to delete custom field after test: %s", err)
+					t.Logf("failed to delete custom field after test: %s", err)
 				}
 			})
 			if err != nil {

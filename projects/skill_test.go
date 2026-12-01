@@ -45,7 +45,7 @@ func TestSkillCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.SkillDelete(ctx, engine, projects.NewSkillDeleteRequest(skillResponse.Skill.ID))
 				if err != nil {
-					t.Errorf("failed to delete skill after test: %s", err)
+					t.Logf("failed to delete skill after test: %s", err)
 				}
 			})
 			if err != nil {

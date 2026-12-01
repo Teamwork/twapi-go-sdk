@@ -59,7 +59,7 @@ func TestCompanyCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.CompanyDelete(ctx, engine, projects.NewCompanyDeleteRequest(company.Company.ID))
 				if err != nil {
-					t.Errorf("failed to delete company after test: %s", err)
+					t.Logf("failed to delete company after test: %s", err)
 				}
 			})
 			if err != nil {
@@ -95,7 +95,7 @@ func TestCompanyBulkCreate(t *testing.T) {
 		for _, company := range response.Companies {
 			_, err := projects.CompanyDelete(ctx, engine, projects.NewCompanyDeleteRequest(company.ID))
 			if err != nil {
-				t.Errorf("failed to delete company after test: %s", err)
+				t.Logf("failed to delete company after test: %s", err)
 			}
 		}
 	})

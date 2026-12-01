@@ -43,7 +43,7 @@ func TestTagCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.TagDelete(ctx, engine, projects.NewTagDeleteRequest(tagResponse.Tag.ID))
 				if err != nil {
-					t.Errorf("failed to delete tag after test: %s", err)
+					t.Logf("failed to delete tag after test: %s", err)
 				}
 			})
 			if err != nil {

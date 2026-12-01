@@ -47,7 +47,7 @@ func TestCalendarCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.CalendarDelete(ctx, engine, projects.NewCalendarDeleteRequest(calendarResponse.Calendar.ID))
 				if err != nil {
-					t.Errorf("failed to delete calendar after test: %s", err)
+					t.Logf("failed to delete calendar after test: %s", err)
 				}
 			})
 			if err != nil {

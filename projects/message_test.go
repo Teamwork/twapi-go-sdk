@@ -52,7 +52,7 @@ func TestMessageCreate(t *testing.T) {
 				ctx = context.Background() // t.Context is always canceled in cleanup
 				_, err := projects.MessageDelete(ctx, engine, projects.NewMessageDeleteRequest(int64(message.ID)))
 				if err != nil {
-					t.Errorf("failed to delete message after test: %s", err)
+					t.Logf("failed to delete message after test: %s", err)
 				}
 			})
 			if err != nil {

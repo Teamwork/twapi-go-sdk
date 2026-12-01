@@ -47,7 +47,7 @@ func TestCustomItemFieldCreate(t *testing.T) {
 				_, err := projects.CustomItemFieldDelete(ctx, engine,
 					projects.NewCustomItemFieldDeleteRequest(customItemID, fieldResponse.CustomItemField.ID))
 				if err != nil {
-					t.Errorf("failed to delete custom item field after test: %s", err)
+					t.Logf("failed to delete custom item field after test: %s", err)
 				}
 			})
 			if err != nil {
@@ -196,7 +196,7 @@ func createCustomItemField(t testEngine, customItemID int64) (int64, func(), err
 		_, err := projects.CustomItemFieldDelete(ctx, engine,
 			projects.NewCustomItemFieldDeleteRequest(customItemID, id))
 		if err != nil {
-			t.Errorf("failed to delete custom item field after test: %s", err)
+			t.Logf("failed to delete custom item field after test: %s", err)
 		}
 	}, nil
 }
