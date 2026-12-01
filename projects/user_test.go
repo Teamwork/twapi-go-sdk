@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -239,6 +240,35 @@ func TestUserBulkCreateEmpty(t *testing.T) {
 	}
 	if *received != nil {
 		t.Error("expected no request to be sent for an empty list")
+	}
+}
+
+func TestUserUpdateSendInviteBody(t *testing.T) {
+	tests := []struct {
+		name       string
+		sendInvite *bool
+		want       string
+	}{
+		{name: "omitted", want: `{"person":{}}`},
+		{name: "true", sendInvite: new(true), want: `{"person":{"sendInvite":true}}`},
+		{name: "false", sendInvite: new(false), want: `{"person":{"sendInvite":false}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := projects.NewUserUpdateRequest(777)
+			request.SendInvite = tt.sendInvite
+			req, err := request.HTTPRequest(t.Context(), "https://test.teamwork.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := io.ReadAll(req.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.TrimSpace(string(body)); got != tt.want {
+				t.Errorf("got body %s, want %s", got, tt.want)
+			}
+		})
 	}
 }
 

@@ -436,6 +436,11 @@ type UserUpdateRequest struct {
 	// Company is the client/company the user belongs to. By default is the same
 	// from the logged user creating the new user.
 	CompanyID *int64 `json:"company-id,omitempty"`
+
+	// SendInvite emails the user an invitation after the update, also when an
+	// earlier one was accepted. Contacts are never invited, and the update
+	// still succeeds.
+	SendInvite *bool `json:"sendInvite,omitempty"`
 }
 
 // NewUserUpdateRequest creates a new UserUpdateRequest with the
