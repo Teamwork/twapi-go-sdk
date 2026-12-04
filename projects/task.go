@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -494,6 +495,14 @@ type TaskUpdateRequest struct {
 	// DueAt is the date and time when the task is scheduled to be completed.
 	DueAt *twapi.Date `json:"dueAt,omitempty"`
 
+	// ClearStartAt removes the task's start date. It cannot be combined with
+	// StartAt.
+	ClearStartAt bool `json:"-"`
+
+	// ClearDueAt removes the task's due date. It cannot be combined with DueAt.
+	// The task then falls back to its milestone's due date, if it has one.
+	ClearDueAt bool `json:"-"`
+
 	// EstimatedMinutes is the estimated time to complete the task, in minutes.
 	EstimatedMinutes *int64 `json:"estimatedMinutes,omitempty"`
 
@@ -565,14 +574,37 @@ func NewTaskUpdateRequest(taskID int64) TaskUpdateRequest {
 func (t TaskUpdateRequest) HTTPRequest(ctx context.Context, server string) (*http.Request, error) {
 	uri := server + "/projects/api/v3/tasks/" + strconv.FormatInt(t.Path.ID, 10) + ".json"
 
+	if t.ClearStartAt && t.StartAt != nil {
+		return nil, errors.New("ClearStartAt cannot be combined with StartAt")
+	}
+	if t.ClearDueAt && t.DueAt != nil {
+		return nil, errors.New("ClearDueAt cannot be combined with DueAt")
+	}
+
+	// The endpoint clears a date on an explicit null and leaves it alone when
+	// the key is missing, which the *twapi.Date fields cannot express. These
+	// fields shadow them in the encoding.
+	task := struct {
+		TaskUpdateRequest
+		StartAt json.RawMessage `json:"startAt,omitempty"`
+		DueAt   json.RawMessage `json:"dueAt,omitempty"`
+	}{TaskUpdateRequest: t}
+	var err error
+	if task.StartAt, err = nullableDate(t.StartAt, t.ClearStartAt); err != nil {
+		return nil, fmt.Errorf("failed to encode start date: %w", err)
+	}
+	if task.DueAt, err = nullableDate(t.DueAt, t.ClearDueAt); err != nil {
+		return nil, fmt.Errorf("failed to encode due date: %w", err)
+	}
+
 	payload := struct {
-		Task         TaskUpdateRequest `json:"task"`
+		Task         any               `json:"task"`
 		Options      TaskOptions       `json:"taskOptions"`
 		Predecessors []TaskPredecessor `json:"predecessors,omitempty"`
 		Attachments  TaskAttachments   `json:"attachments,omitzero"`
 		Workflows    TaskWorkflows     `json:"workflows,omitzero"`
 	}{
-		Task:         t,
+		Task:         task,
 		Options:      t.Options,
 		Predecessors: t.Predecessors,
 		Attachments:  t.Attachments,
@@ -1610,4 +1642,17 @@ func TaskList(
 	req TaskListRequest,
 ) (*TaskListResponse, error) {
 	return twapi.Execute[TaskListRequest, *TaskListResponse](ctx, engine, req)
+}
+
+// nullableDate encodes a date for a body where null clears the field and an
+// empty result leaves the key out.
+func nullableDate(date *twapi.Date, remove bool) (json.RawMessage, error) {
+	switch {
+	case remove:
+		return json.RawMessage("null"), nil
+	case date != nil:
+		return json.Marshal(date)
+	default:
+		return nil, nil
+	}
 }
