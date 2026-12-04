@@ -1218,3 +1218,121 @@ func TestTaskGetHideDeletedKeepsTheSharedFilters(t *testing.T) {
 		t.Errorf("expected includeRelatedTasks=%q but got %q", "true", got)
 	}
 }
+
+// TestTaskUpdateDatesRequestGeneration pins the three states of a task date on
+// the wire: the endpoint clears a date on null and keeps it when the key is
+// missing, so the two must not collapse into one.
+func TestTaskUpdateDatesRequestGeneration(t *testing.T) {
+	date := twapi.Date(time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC))
+
+	tests := []struct {
+		name    string
+		modify  func(*projects.TaskUpdateRequest)
+		want    map[string]any
+		wantErr bool
+	}{{
+		name:   "unset",
+		modify: func(*projects.TaskUpdateRequest) {},
+		want:   map[string]any{},
+	}, {
+		name: "set",
+		modify: func(req *projects.TaskUpdateRequest) {
+			req.StartAt, req.DueAt = &date, &date
+		},
+		want: map[string]any{"startAt": "2026-11-12", "dueAt": "2026-11-12"},
+	}, {
+		name: "cleared",
+		modify: func(req *projects.TaskUpdateRequest) {
+			req.ClearStartAt, req.ClearDueAt = true, true
+		},
+		want: map[string]any{"startAt": nil, "dueAt": nil},
+	}, {
+		name: "one cleared, one set",
+		modify: func(req *projects.TaskUpdateRequest) {
+			req.StartAt, req.ClearDueAt = &date, true
+		},
+		want: map[string]any{"startAt": "2026-11-12", "dueAt": nil},
+	}, {
+		name: "clear and set the same date",
+		modify: func(req *projects.TaskUpdateRequest) {
+			req.DueAt, req.ClearDueAt = &date, true
+		},
+		wantErr: true,
+	}}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := projects.NewTaskUpdateRequest(12345)
+			req.Name = new("test")
+			tt.modify(&req)
+
+			httpReq, err := req.HTTPRequest(context.Background(), "https://test.teamwork.com")
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected an error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error creating HTTP request: %s", err)
+			}
+			body, err := io.ReadAll(httpReq.Body)
+			if err != nil {
+				t.Fatalf("failed to read request body: %s", err)
+			}
+			var payload struct {
+				Task map[string]any `json:"task"`
+			}
+			if err := json.Unmarshal(body, &payload); err != nil {
+				t.Fatalf("failed to decode request body %q: %s", body, err)
+			}
+			if payload.Task["name"] != "test" {
+				t.Errorf("other fields must still reach the wire (body %q)", body)
+			}
+			for _, key := range []string{"startAt", "dueAt"} {
+				want, wantOK := tt.want[key]
+				got, gotOK := payload.Task[key]
+				if gotOK != wantOK || got != want {
+					t.Errorf("%s: got %v (present %t), want %v (present %t); body %q",
+						key, got, gotOK, want, wantOK, body)
+				}
+			}
+		})
+	}
+}
+
+func TestTaskUpdateClearDates(t *testing.T) {
+	if engine == nil {
+		t.Skip("Skipping test because the engine is not initialized")
+	}
+
+	taskID, taskCleanup, err := createTask(t, testResources.TasklistID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(taskCleanup)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	t.Cleanup(cancel)
+
+	set := projects.NewTaskUpdateRequest(taskID)
+	set.StartAt = new(twapi.Date(time.Now().Add(24 * time.Hour)))
+	set.DueAt = new(twapi.Date(time.Now().Add(48 * time.Hour)))
+	if _, err := projects.TaskUpdate(ctx, engine, set); err != nil {
+		t.Fatalf("failed to set the dates: %s", err)
+	}
+
+	unset := projects.NewTaskUpdateRequest(taskID)
+	unset.ClearStartAt, unset.ClearDueAt = true, true
+	if _, err := projects.TaskUpdate(ctx, engine, unset); err != nil {
+		t.Fatalf("failed to clear the dates: %s", err)
+	}
+
+	task, err := projects.TaskGet(ctx, engine, projects.NewTaskGetRequest(taskID))
+	if err != nil {
+		t.Fatalf("failed to read the task: %s", err)
+	}
+	if task.Task.StartAt != nil || task.Task.DueAt != nil {
+		t.Errorf("expected no dates, got start %v and due %v", task.Task.StartAt, task.Task.DueAt)
+	}
+}

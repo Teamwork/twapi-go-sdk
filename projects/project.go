@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -267,6 +268,11 @@ type ProjectUpdateRequest struct {
 	// EndAt is the end date for the project.
 	EndAt *LegacyDate `json:"end-date,omitempty"`
 
+	// ClearDates removes both the start and the end date. The endpoint keeps a
+	// project's dates in step, so one date alone cannot be removed. It cannot
+	// be combined with StartAt or EndAt.
+	ClearDates bool `json:"-"`
+
 	// TimelogRequiresTask indicates whether time logged to the project must be
 	// against a task.
 	TimelogRequiresTask *bool `json:"timelogRequiresTask,omitempty"`
@@ -303,9 +309,23 @@ func NewProjectUpdateRequest(projectID int64) ProjectUpdateRequest {
 func (p ProjectUpdateRequest) HTTPRequest(ctx context.Context, server string) (*http.Request, error) {
 	uri := server + "/projects/" + strconv.FormatInt(p.Path.ID, 10) + ".json"
 
+	var project any = p
+	if p.ClearDates {
+		if p.StartAt != nil || p.EndAt != nil {
+			return nil, errors.New("ClearDates cannot be combined with StartAt or EndAt")
+		}
+		// The endpoint removes the dates only when both keys are blank; a
+		// missing key keeps the stored date.
+		project = struct {
+			ProjectUpdateRequest
+			StartAt string `json:"start-date"`
+			EndAt   string `json:"end-date"`
+		}{ProjectUpdateRequest: p}
+	}
+
 	payload := struct {
-		Project ProjectUpdateRequest `json:"project"`
-	}{Project: p}
+		Project any `json:"project"`
+	}{Project: project}
 
 	var body bytes.Buffer
 	if err := json.NewEncoder(&body).Encode(payload); err != nil {
