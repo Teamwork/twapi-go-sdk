@@ -2,7 +2,9 @@ package projects_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"math/rand"
 	"testing"
 	"time"
@@ -386,5 +388,117 @@ func TestProjectList(t *testing.T) {
 				t.Errorf("unexpected error: %s", err)
 			}
 		})
+	}
+}
+
+// TestProjectUpdateClearDatesRequestGeneration pins that ClearDates sends both
+// dates blank: the endpoint keeps a date whose key is missing and refuses to
+// clear one date alone.
+func TestProjectUpdateClearDatesRequestGeneration(t *testing.T) {
+	date := projects.NewLegacyDate(time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC))
+
+	tests := []struct {
+		name    string
+		modify  func(*projects.ProjectUpdateRequest)
+		want    map[string]any
+		wantErr bool
+	}{{
+		name:   "unset",
+		modify: func(*projects.ProjectUpdateRequest) {},
+		want:   map[string]any{},
+	}, {
+		name: "set",
+		modify: func(req *projects.ProjectUpdateRequest) {
+			req.StartAt, req.EndAt = &date, &date
+		},
+		want: map[string]any{"start-date": "20261112", "end-date": "20261112"},
+	}, {
+		name: "cleared",
+		modify: func(req *projects.ProjectUpdateRequest) {
+			req.ClearDates = true
+		},
+		want: map[string]any{"start-date": "", "end-date": ""},
+	}, {
+		name: "clear and set",
+		modify: func(req *projects.ProjectUpdateRequest) {
+			req.EndAt, req.ClearDates = &date, true
+		},
+		wantErr: true,
+	}}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := projects.NewProjectUpdateRequest(12345)
+			req.Name = new("test")
+			tt.modify(&req)
+
+			httpReq, err := req.HTTPRequest(context.Background(), "https://test.teamwork.com")
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected an error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error creating HTTP request: %s", err)
+			}
+			body, err := io.ReadAll(httpReq.Body)
+			if err != nil {
+				t.Fatalf("failed to read request body: %s", err)
+			}
+			var payload struct {
+				Project map[string]any `json:"project"`
+			}
+			if err := json.Unmarshal(body, &payload); err != nil {
+				t.Fatalf("failed to decode request body %q: %s", body, err)
+			}
+			if payload.Project["name"] != "test" {
+				t.Errorf("other fields must still reach the wire (body %q)", body)
+			}
+			for _, key := range []string{"start-date", "end-date"} {
+				want, wantOK := tt.want[key]
+				got, gotOK := payload.Project[key]
+				if gotOK != wantOK || got != want {
+					t.Errorf("%s: got %v (present %t), want %v (present %t); body %q",
+						key, got, gotOK, want, wantOK, body)
+				}
+			}
+		})
+	}
+}
+
+func TestProjectUpdateClearDates(t *testing.T) {
+	if engine == nil {
+		t.Skip("Skipping test because the engine is not initialized")
+	}
+
+	projectID, projectCleanup, err := createProject(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(projectCleanup)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	t.Cleanup(cancel)
+
+	set := projects.NewProjectUpdateRequest(projectID)
+	set.StartAt = new(projects.NewLegacyDate(time.Now().Add(24 * time.Hour)))
+	set.EndAt = new(projects.NewLegacyDate(time.Now().Add(48 * time.Hour)))
+	if _, err := projects.ProjectUpdate(ctx, engine, set); err != nil {
+		t.Fatalf("failed to set the dates: %s", err)
+	}
+
+	unset := projects.NewProjectUpdateRequest(projectID)
+	unset.ClearDates = true
+	if _, err := projects.ProjectUpdate(ctx, engine, unset); err != nil {
+		t.Fatalf("failed to clear the dates: %s", err)
+	}
+
+	project, err := projects.ProjectGet(ctx, engine, projects.NewProjectGetRequest(projectID))
+	if err != nil {
+		t.Fatalf("failed to read the project: %s", err)
+	}
+	if project.Project.StartAt != nil || project.Project.EndAt != nil {
+		t.Errorf("expected no dates, got start %v and end %v", project.Project.StartAt, project.Project.EndAt)
 	}
 }
