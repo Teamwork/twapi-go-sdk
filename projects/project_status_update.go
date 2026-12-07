@@ -1,16 +1,24 @@
 package projects
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	twapi "github.com/teamwork/twapi-go-sdk"
 )
 
 var (
+	_ twapi.HTTPRequester = (*ProjectStatusUpdateCreateRequest)(nil)
+	_ twapi.HTTPResponser = (*ProjectStatusUpdateCreateResponse)(nil)
+	_ twapi.HTTPRequester = (*ProjectStatusUpdateUpdateRequest)(nil)
+	_ twapi.HTTPResponser = (*ProjectStatusUpdateUpdateResponse)(nil)
+	_ twapi.HTTPRequester = (*ProjectStatusUpdateDeleteRequest)(nil)
+	_ twapi.HTTPResponser = (*ProjectStatusUpdateDeleteResponse)(nil)
 	_ twapi.HTTPRequester = (*ProjectStatusUpdateListRequest)(nil)
 	_ twapi.HTTPResponser = (*ProjectStatusUpdateListResponse)(nil)
 )
@@ -395,4 +403,244 @@ func ProjectStatusUpdateList(
 	req ProjectStatusUpdateListRequest,
 ) (*ProjectStatusUpdateListResponse, error) {
 	return twapi.Execute[ProjectStatusUpdateListRequest, *ProjectStatusUpdateListResponse](ctx, engine, req)
+}
+
+// ProjectStatusUpdateCreateRequestPath contains the path parameters for posting
+// a project update.
+type ProjectStatusUpdateCreateRequestPath struct {
+	// ProjectID is the unique identifier of the project the update is posted on.
+	ProjectID int64
+}
+
+// ProjectStatusUpdateCreateRequest represents the request body for posting a
+// project update. The new update becomes the project's current one, and the
+// previous ones stay in its history.
+//
+// https://apidocs.teamwork.com/docs/teamwork/v1/project-updates/
+type ProjectStatusUpdateCreateRequest struct {
+	// Path contains the path parameters for the request.
+	Path ProjectStatusUpdateCreateRequestPath `json:"-"`
+
+	// Text is the body of the update, in Markdown.
+	Text string `json:"text"`
+
+	// Health is the health rating the update reports. Omitted, the update reports
+	// ProjectHealthNotSet, whatever the previous update reported. A value outside
+	// the ProjectHealth constants is stored as ProjectHealthNotSet.
+	Health *ProjectHealth `json:"health,omitempty"`
+
+	// NotifyUserIDs are the users who get a notification about the update.
+	// Omitted, nobody is notified by name.
+	NotifyUserIDs LegacyNumericList `json:"-"`
+}
+
+// NewProjectStatusUpdateCreateRequest creates a new
+// ProjectStatusUpdateCreateRequest with the provided required fields.
+func NewProjectStatusUpdateCreateRequest(projectID int64, text string) ProjectStatusUpdateCreateRequest {
+	return ProjectStatusUpdateCreateRequest{
+		Path: ProjectStatusUpdateCreateRequestPath{
+			ProjectID: projectID,
+		},
+		Text: text,
+	}
+}
+
+// HTTPRequest creates an HTTP request for the ProjectStatusUpdateCreateRequest.
+func (p ProjectStatusUpdateCreateRequest) HTTPRequest(ctx context.Context, server string) (*http.Request, error) {
+	uri := fmt.Sprintf("%s/projects/%d/update.json", server, p.Path.ProjectID)
+	return projectStatusUpdateWriteRequest(ctx, http.MethodPost, uri, p, p.NotifyUserIDs)
+}
+
+// ProjectStatusUpdateCreateResponse represents the response body for posting a
+// project update.
+//
+// https://apidocs.teamwork.com/docs/teamwork/v1/project-updates/
+type ProjectStatusUpdateCreateResponse struct {
+	// ID is the unique identifier of the posted update.
+	ID LegacyNumber `json:"updateId"`
+}
+
+// HandleHTTPResponse handles the HTTP response for the
+// ProjectStatusUpdateCreateResponse. If some unexpected HTTP status code is
+// returned by the API, a twapi.HTTPError is returned.
+func (p *ProjectStatusUpdateCreateResponse) HandleHTTPResponse(resp *http.Response) error {
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		return twapi.NewHTTPError(resp, "failed to create project update")
+	}
+	if err := json.NewDecoder(resp.Body).Decode(p); err != nil {
+		return fmt.Errorf("failed to decode create project update response: %w", err)
+	}
+	if p.ID == 0 {
+		return fmt.Errorf("create project update response does not contain a valid identifier")
+	}
+	return nil
+}
+
+// ProjectStatusUpdateCreate posts a project update using the provided request
+// and returns the response.
+func ProjectStatusUpdateCreate(
+	ctx context.Context,
+	engine *twapi.Engine,
+	req ProjectStatusUpdateCreateRequest,
+) (*ProjectStatusUpdateCreateResponse, error) {
+	return twapi.Execute[ProjectStatusUpdateCreateRequest, *ProjectStatusUpdateCreateResponse](ctx, engine, req)
+}
+
+// ProjectStatusUpdateUpdateRequestPath contains the path parameters for editing
+// a project update.
+type ProjectStatusUpdateUpdateRequestPath struct {
+	// ID is the unique identifier of the project update to edit.
+	ID int64
+}
+
+// ProjectStatusUpdateUpdateRequest represents the request body for editing a
+// project update. A field that is not provided is not modified.
+//
+// Only the project's current update can be edited: the endpoint answers 404 for
+// an older or deleted one, as it does for an unknown ID. Deleting the current
+// update makes the previous one current again.
+//
+// https://apidocs.teamwork.com/docs/teamwork/v1/project-updates/
+type ProjectStatusUpdateUpdateRequest struct {
+	// Path contains the path parameters for the request.
+	Path ProjectStatusUpdateUpdateRequestPath `json:"-"`
+
+	// Text is the body of the update, in Markdown. The endpoint answers 422 for
+	// an empty text.
+	Text *string `json:"text,omitempty"`
+
+	// Health is the health rating the update reports. A value outside the
+	// ProjectHealth constants is ignored.
+	Health *ProjectHealth `json:"health,omitempty"`
+
+	// NotifyUserIDs are the users who get a notification about the edit.
+	NotifyUserIDs LegacyNumericList `json:"-"`
+}
+
+// NewProjectStatusUpdateUpdateRequest creates a new
+// ProjectStatusUpdateUpdateRequest with the provided project update ID.
+func NewProjectStatusUpdateUpdateRequest(updateID int64) ProjectStatusUpdateUpdateRequest {
+	return ProjectStatusUpdateUpdateRequest{
+		Path: ProjectStatusUpdateUpdateRequestPath{
+			ID: updateID,
+		},
+	}
+}
+
+// HTTPRequest creates an HTTP request for the ProjectStatusUpdateUpdateRequest.
+func (p ProjectStatusUpdateUpdateRequest) HTTPRequest(ctx context.Context, server string) (*http.Request, error) {
+	uri := server + "/projects/updates/" + strconv.FormatInt(p.Path.ID, 10) + ".json"
+	return projectStatusUpdateWriteRequest(ctx, http.MethodPut, uri, p, p.NotifyUserIDs)
+}
+
+// ProjectStatusUpdateUpdateResponse represents the response body for editing a
+// project update.
+//
+// https://apidocs.teamwork.com/docs/teamwork/v1/project-updates/
+type ProjectStatusUpdateUpdateResponse struct{}
+
+// HandleHTTPResponse handles the HTTP response for the
+// ProjectStatusUpdateUpdateResponse. If some unexpected HTTP status code is
+// returned by the API, a twapi.HTTPError is returned.
+func (p *ProjectStatusUpdateUpdateResponse) HandleHTTPResponse(resp *http.Response) error {
+	if resp.StatusCode != http.StatusOK {
+		return twapi.NewHTTPError(resp, "failed to update project update")
+	}
+	return nil
+}
+
+// ProjectStatusUpdateUpdate edits a project update using the provided request
+// and returns the response.
+func ProjectStatusUpdateUpdate(
+	ctx context.Context,
+	engine *twapi.Engine,
+	req ProjectStatusUpdateUpdateRequest,
+) (*ProjectStatusUpdateUpdateResponse, error) {
+	return twapi.Execute[ProjectStatusUpdateUpdateRequest, *ProjectStatusUpdateUpdateResponse](ctx, engine, req)
+}
+
+// ProjectStatusUpdateDeleteRequestPath contains the path parameters for
+// deleting a project update.
+type ProjectStatusUpdateDeleteRequestPath struct {
+	// ID is the unique identifier of the project update to delete.
+	ID int64
+}
+
+// ProjectStatusUpdateDeleteRequest represents the request for deleting a
+// project update. Any update can be deleted, not only the current one; deleting
+// the current one makes the previous one current again.
+//
+// https://apidocs.teamwork.com/docs/teamwork/v1/project-updates/
+type ProjectStatusUpdateDeleteRequest struct {
+	// Path contains the path parameters for the request.
+	Path ProjectStatusUpdateDeleteRequestPath
+}
+
+// NewProjectStatusUpdateDeleteRequest creates a new
+// ProjectStatusUpdateDeleteRequest with the provided project update ID.
+func NewProjectStatusUpdateDeleteRequest(updateID int64) ProjectStatusUpdateDeleteRequest {
+	return ProjectStatusUpdateDeleteRequest{
+		Path: ProjectStatusUpdateDeleteRequestPath{
+			ID: updateID,
+		},
+	}
+}
+
+// HTTPRequest creates an HTTP request for the ProjectStatusUpdateDeleteRequest.
+func (p ProjectStatusUpdateDeleteRequest) HTTPRequest(ctx context.Context, server string) (*http.Request, error) {
+	uri := server + "/projects/updates/" + strconv.FormatInt(p.Path.ID, 10) + ".json"
+	return http.NewRequestWithContext(ctx, http.MethodDelete, uri, nil)
+}
+
+// ProjectStatusUpdateDeleteResponse represents the response body for deleting a
+// project update.
+//
+// https://apidocs.teamwork.com/docs/teamwork/v1/project-updates/
+type ProjectStatusUpdateDeleteResponse struct{}
+
+// HandleHTTPResponse handles the HTTP response for the
+// ProjectStatusUpdateDeleteResponse. If some unexpected HTTP status code is
+// returned by the API, a twapi.HTTPError is returned.
+func (p *ProjectStatusUpdateDeleteResponse) HandleHTTPResponse(resp *http.Response) error {
+	if resp.StatusCode != http.StatusOK {
+		return twapi.NewHTTPError(resp, "failed to delete project update")
+	}
+	return nil
+}
+
+// ProjectStatusUpdateDelete deletes a project update using the provided request
+// and returns the response.
+func ProjectStatusUpdateDelete(
+	ctx context.Context,
+	engine *twapi.Engine,
+	req ProjectStatusUpdateDeleteRequest,
+) (*ProjectStatusUpdateDeleteResponse, error) {
+	return twapi.Execute[ProjectStatusUpdateDeleteRequest, *ProjectStatusUpdateDeleteResponse](ctx, engine, req)
+}
+
+// projectStatusUpdateWriteRequest builds a create or edit request. The routes
+// read the update under "update" and the users to notify beside it, as a
+// comma-separated "notifyIds".
+func projectStatusUpdateWriteRequest(
+	ctx context.Context,
+	method, uri string,
+	update any,
+	notifyUserIDs LegacyNumericList,
+) (*http.Request, error) {
+	payload := struct {
+		Update    any               `json:"update"`
+		NotifyIDs LegacyNumericList `json:"notifyIds,omitempty"`
+	}{Update: update, NotifyIDs: notifyUserIDs}
+
+	var body bytes.Buffer
+	if err := json.NewEncoder(&body).Encode(payload); err != nil {
+		return nil, fmt.Errorf("failed to encode project update request: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, uri, &body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	return req, nil
 }
