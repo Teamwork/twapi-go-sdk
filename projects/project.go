@@ -270,7 +270,7 @@ type ProjectUpdateRequest struct {
 
 	// ClearDates removes both the start and the end date. The endpoint keeps a
 	// project's dates in step, so one date alone cannot be removed. It cannot
-	// be combined with StartAt or EndAt.
+	// be combined with a non-zero StartAt or EndAt.
 	ClearDates bool `json:"-"`
 
 	// TimelogRequiresTask indicates whether time logged to the project must be
@@ -311,8 +311,8 @@ func (p ProjectUpdateRequest) HTTPRequest(ctx context.Context, server string) (*
 
 	var project any = p
 	if p.ClearDates {
-		if p.StartAt != nil || p.EndAt != nil {
-			return nil, errors.New("ClearDates cannot be combined with StartAt or EndAt")
+		if !legacyDateIsZero(p.StartAt) || !legacyDateIsZero(p.EndAt) {
+			return nil, errors.New("ClearDates cannot be combined with a non-zero StartAt or EndAt")
 		}
 		// The endpoint removes the dates only when both keys are blank; a
 		// missing key keeps the stored date.
@@ -339,6 +339,10 @@ func (p ProjectUpdateRequest) HTTPRequest(ctx context.Context, server string) (*
 	req.Header.Set("Content-Type", "application/json")
 
 	return req, nil
+}
+
+func legacyDateIsZero(d *LegacyDate) bool {
+	return d == nil || time.Time(*d).IsZero()
 }
 
 // ProjectUpdateResponse represents the response body for updating a project.
