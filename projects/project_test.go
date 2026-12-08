@@ -424,6 +424,13 @@ func TestProjectUpdateClearDatesRequestGeneration(t *testing.T) {
 			req.EndAt, req.ClearDates = &date, true
 		},
 		wantErr: true,
+	}, {
+		name: "clear and zero dates",
+		modify: func(req *projects.ProjectUpdateRequest) {
+			var zero projects.LegacyDate
+			req.StartAt, req.EndAt, req.ClearDates = &zero, &zero, true
+		},
+		want: map[string]any{"start-date": "", "end-date": ""},
 	}}
 
 	for _, tt := range tests {
