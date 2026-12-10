@@ -1016,6 +1016,9 @@ func TestTaskListFiltersApplied(t *testing.T) {
 
 			SearchTerm: "acme",
 
+			ProjectIDs:  []int64{12345, 23456},
+			TasklistIDs: []int64{34567},
+
 			AssigneeUserIDs:        []int64{777, 888},
 			ExcludeAssigneeUserIDs: []int64{999},
 
@@ -1061,6 +1064,9 @@ func TestTaskListFiltersApplied(t *testing.T) {
 		"include":                      "customfields",
 
 		"searchTerm": "acme",
+
+		"projectIds":  "12345,23456",
+		"tasklistIds": "34567",
 
 		"responsiblePartyIds":        "777,888",
 		"excludeResponsiblePartyIds": "999",
@@ -1118,6 +1124,45 @@ func TestTaskListFiltersUnset(t *testing.T) {
 	query := listQuery(t, projects.TaskListRequest{})
 	if len(query) != 0 {
 		t.Errorf("expected no query parameters but got %v", query)
+	}
+}
+
+// TestTaskListProjectAndTasklistIDsWithCompletedFilters pins projectIds and
+// tasklistIds on the site-wide route alongside the completed-work filters. A
+// request that loses them still answers 200 with tasks from every project, so
+// the omission only shows on the query string.
+func TestTaskListProjectAndTasklistIDsWithCompletedFilters(t *testing.T) {
+	completedAfter := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	req := projects.TaskListRequest{
+		Filters: projects.TaskListRequestFilters{
+			ProjectIDs:      []int64{12345},
+			TasklistIDs:     []int64{34567, 45678},
+			AssigneeUserIDs: []int64{777},
+			CompletedAfter:  &completedAfter,
+			OnlyCompleted:   new(true),
+		},
+	}
+
+	httpReq, err := req.HTTPRequest(context.Background(), "https://test.com")
+	if err != nil {
+		t.Fatalf("unexpected error creating HTTP request: %s", err)
+	}
+	if httpReq.URL.Path != "/projects/api/v3/tasks.json" {
+		t.Errorf("expected the site-wide route but got %q", httpReq.URL.Path)
+	}
+
+	query := httpReq.URL.Query()
+	for key, expected := range map[string]string{
+		"projectIds":          "12345",
+		"tasklistIds":         "34567,45678",
+		"responsiblePartyIds": "777",
+		"completedAfter":      "2026-01-01T00:00:00Z",
+		"completedOnly":       "true",
+	} {
+		if got := query.Get(key); got != expected {
+			t.Errorf("expected %s=%q but got %q", key, expected, got)
+		}
 	}
 }
 

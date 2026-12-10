@@ -1337,6 +1337,18 @@ type TaskListRequestFilters struct {
 	// or tasklist's name.
 	SearchTerm string
 
+	// ProjectIDs is an optional list of project IDs to filter tasks by the
+	// project they belong to, sent as `projectIds`. It is how a request covers
+	// several projects at once; Path.ProjectID scopes it to one through the
+	// route instead.
+	ProjectIDs []int64
+
+	// TasklistIDs is an optional list of tasklist IDs to filter tasks by the
+	// tasklist they belong to, sent as `tasklistIds`. It is how a request covers
+	// several tasklists at once; Path.TasklistID scopes it to one through the
+	// route instead.
+	TasklistIDs []int64
+
 	// AssigneeUserIDs is an optional list of User IDs to filter tasks by assigned user.
 	AssigneeUserIDs []int64
 
@@ -1487,6 +1499,8 @@ func (t TaskListRequestFilters) apply(req *http.Request) {
 
 	query := req.URL.Query()
 	querySetString(query, "searchTerm", t.SearchTerm)
+	querySetInt64s(query, "projectIds", t.ProjectIDs)
+	querySetInt64s(query, "tasklistIds", t.TasklistIDs)
 	querySetInt64s(query, "responsiblePartyIds", t.AssigneeUserIDs)
 	querySetInt64s(query, "excludeResponsiblePartyIds", t.ExcludeAssigneeUserIDs)
 	querySetTimestamp(query, "createdAfter", t.CreatedAfter)
