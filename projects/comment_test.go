@@ -255,3 +255,57 @@ func TestCommentContentTypeEncoding(t *testing.T) {
 		})
 	}
 }
+
+func TestParseMentionsEncoding(t *testing.T) {
+	tests := []struct {
+		name      string
+		requester twapi.HTTPRequester
+		envelope  string
+	}{{
+		name: "comment create",
+		requester: func() projects.CommentCreateRequest {
+			req := projects.NewCommentCreateRequestInTask(777, "@JohnS example")
+			req.ParseMentions = new(true)
+			return req
+		}(),
+		envelope: "comment",
+	}, {
+		name: "comment update",
+		requester: func() projects.CommentUpdateRequest {
+			req := projects.NewCommentUpdateRequest(12345)
+			req.Body = "@JohnS example"
+			req.ParseMentions = new(true)
+			return req
+		}(),
+		envelope: "comment",
+	}, {
+		name: "message create",
+		requester: func() projects.MessageCreateRequest {
+			req := projects.NewMessageCreateRequest(777, "example", "@JohnS example")
+			req.ParseMentions = new(true)
+			return req
+		}(),
+		envelope: "post",
+	}, {
+		name: "message reply create",
+		requester: func() projects.MessageReplyCreateRequest {
+			req := projects.NewMessageReplyCreateRequest(12345, "@JohnS example")
+			req.ParseMentions = new(true)
+			return req
+		}(),
+		envelope: "messagereply",
+	}}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := encodeRequestBody(t, tt.requester)
+			inner, ok := body[tt.envelope].(map[string]any)
+			if !ok {
+				t.Fatalf("expected a %q envelope, got %v", tt.envelope, body)
+			}
+			if got := inner["parseMentions"]; got != true {
+				t.Errorf("expected parseMentions true, got %v (%v)", got, inner)
+			}
+		})
+	}
+}

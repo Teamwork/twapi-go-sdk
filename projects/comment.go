@@ -238,6 +238,13 @@ type CommentCreateRequest struct {
 	// CommentNotifyGroup. If not provided, no notifications will be sent.
 	Notify commentNotifier `json:"notify,omitempty"`
 
+	// ParseMentions set to true makes the API read @mentions in Body: a person's
+	// first name and the start of their last name with no spaces (@JohnS), or an
+	// HTML link to /app/people/{id} with data-mention="true". Mentioned project
+	// members are notified and follow the item, in addition to Notify. If not
+	// provided, mentions are plain text.
+	ParseMentions *bool `json:"parseMentions,omitempty"`
+
 	// FileIDs are the identifiers of files that already exist in the project and
 	// will be attached to the comment. A file from another project is rejected.
 	FileIDs LegacyNumericList `json:"fileIds,omitempty"`
@@ -417,6 +424,13 @@ type CommentUpdateRequest struct {
 	// the new comment. It can be a CommentNotifyAll, CommentNotifyFollowers, or
 	// CommentNotifyGroup. If not provided, no notifications will be sent.
 	Notify commentNotifier `json:"notify,omitempty"`
+
+	// ParseMentions set to true makes the API read @mentions in Body: a person's
+	// first name and the start of their last name with no spaces (@JohnS), or an
+	// HTML link to /app/people/{id} with data-mention="true". Mentioned project
+	// members are notified and follow the item, in addition to Notify. If not
+	// provided, mentions are plain text.
+	ParseMentions *bool `json:"parseMentions,omitempty"`
 
 	// FileIDs are the identifiers of files that already exist in the project and
 	// will be attached to the comment. Attaching is additive: files already
