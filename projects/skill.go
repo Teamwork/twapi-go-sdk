@@ -65,7 +65,10 @@ type Skill struct {
 	// DeletedAt is the date and time when the skill was deleted.
 	DeletedAt *time.Time `json:"deletedAt"`
 
-	// Users contains the list of users associated with this skill.
+	// Users contains the list of users associated with this skill. With the
+	// SkillListRequestSideloadUsersLevels sideload, each relationship's Meta
+	// carries a "level" key holding the level that person holds for the skill,
+	// or nil when they hold it unrated.
 	Users []twapi.Relationship `json:"users"`
 }
 
@@ -302,6 +305,10 @@ type SkillGetRequestPath struct {
 type SkillGetRequest struct {
 	// Path contains the path parameters for the request.
 	Path SkillGetRequestPath
+
+	// Include contains additional related information to include in the
+	// response. The endpoint accepts the same sideloads as the skill list.
+	Include []SkillListRequestSideload
 }
 
 // NewSkillGetRequest creates a new SkillGetRequest with the provided skill ID.
@@ -321,6 +328,16 @@ func (s SkillGetRequest) HTTPRequest(ctx context.Context, server string) (*http.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, uri, nil)
 	if err != nil {
 		return nil, err
+	}
+
+	if len(s.Include) > 0 {
+		include := make([]string, len(s.Include))
+		for i, sideload := range s.Include {
+			include[i] = string(sideload)
+		}
+		query := req.URL.Query()
+		query.Set("include", strings.Join(include, ","))
+		req.URL.RawQuery = query.Encode()
 	}
 
 	return req, nil
@@ -368,6 +385,11 @@ type SkillListRequestSideload string
 // List of possible sideload options for SkillListRequestSideload.
 const (
 	SkillListRequestSideloadUsers SkillListRequestSideload = "users"
+
+	// SkillListRequestSideloadUsersLevels adds to each relationship in
+	// Skill.Users a "level" meta key holding the level that person holds for
+	// the skill.
+	SkillListRequestSideloadUsersLevels SkillListRequestSideload = "users.levels"
 )
 
 // SkillListRequestFilters contains the filters for loading multiple

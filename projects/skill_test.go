@@ -165,3 +165,23 @@ func TestSkillList(t *testing.T) {
 		})
 	}
 }
+
+// TestSkillGetIncludeEncoding pins that the skill get sends its sideloads, so a
+// caller asking for levels gets them.
+func TestSkillGetIncludeEncoding(t *testing.T) {
+	req := projects.NewSkillGetRequest(12345)
+	req.Include = []projects.SkillListRequestSideload{
+		projects.SkillListRequestSideloadUsers,
+		projects.SkillListRequestSideloadUsersLevels,
+	}
+	httpRequest, err := req.HTTPRequest(context.Background(), "http://example.com")
+	if err != nil {
+		t.Fatalf("failed to build the request: %s", err)
+	}
+	if got := httpRequest.URL.Query().Get("include"); got != "users,users.levels" {
+		t.Errorf("expected include=users,users.levels, got %q", got)
+	}
+	if httpRequest.URL.Path != "/projects/api/v3/skills/12345.json" {
+		t.Errorf("unexpected path %s", httpRequest.URL.Path)
+	}
+}
