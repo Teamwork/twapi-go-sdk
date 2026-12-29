@@ -176,6 +176,9 @@ type ProjectCreateRequest struct {
 
 	// TagIDs is an optional list of tag IDs associated with the project.
 	TagIDs []int64 `json:"tagIds,omitempty"`
+
+	// Tentative creates the project as a tentative one. Defaults to false.
+	Tentative bool `json:"-"`
 }
 
 // NewProjectCreateRequest creates a new ProjectCreateRequest with the
@@ -187,6 +190,9 @@ func NewProjectCreateRequest(name string) ProjectCreateRequest {
 // HTTPRequest creates an HTTP request for the ProjectCreateRequest.
 func (p ProjectCreateRequest) HTTPRequest(ctx context.Context, server string) (*http.Request, error) {
 	uri := server + "/projects.json"
+	if p.Tentative {
+		uri = server + "/projects/tentative.json"
+	}
 
 	payload := struct {
 		Project ProjectCreateRequest `json:"project"`
