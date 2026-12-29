@@ -65,6 +65,36 @@ func TestProjectCreate(t *testing.T) {
 	}
 }
 
+func TestProjectCreateTentativeRequestGeneration(t *testing.T) {
+	tests := []struct {
+		name      string
+		tentative bool
+		wantPath  string
+	}{{
+		name:     "normal",
+		wantPath: "/projects.json",
+	}, {
+		name:      "tentative",
+		tentative: true,
+		wantPath:  "/projects/tentative.json",
+	}}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := projects.NewProjectCreateRequest("test")
+			req.Tentative = tt.tentative
+
+			httpReq, err := req.HTTPRequest(context.Background(), "https://test.teamwork.com")
+			if err != nil {
+				t.Fatalf("unexpected error creating HTTP request: %s", err)
+			}
+			if httpReq.URL.Path != tt.wantPath {
+				t.Errorf("got path %q, want %q", httpReq.URL.Path, tt.wantPath)
+			}
+		})
+	}
+}
+
 func TestProjectUpdate(t *testing.T) {
 	if engine == nil {
 		t.Skip("Skipping test because the engine is not initialized")
