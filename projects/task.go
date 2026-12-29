@@ -526,6 +526,10 @@ type TaskUpdateRequest struct {
 	// TagIDs is the list of tag IDs associated with this task.
 	TagIDs []int64 `json:"tagIds,omitempty"`
 
+	// ClearTags removes every tag from the task. It cannot be combined with
+	// TagIDs.
+	ClearTags bool `json:"-"`
+
 	// Predecessors is the list of task predecessors associated with this task.
 	Predecessors []TaskPredecessor `json:"-"`
 
@@ -580,15 +584,26 @@ func (t TaskUpdateRequest) HTTPRequest(ctx context.Context, server string) (*htt
 	if t.ClearDueAt && t.DueAt != nil {
 		return nil, errors.New("ClearDueAt cannot be combined with DueAt")
 	}
+	if t.ClearTags && len(t.TagIDs) > 0 {
+		return nil, errors.New("ClearTags cannot be combined with TagIDs")
+	}
 
 	// The endpoint clears a date on an explicit null and leaves it alone when
-	// the key is missing, which the *twapi.Date fields cannot express. These
-	// fields shadow them in the encoding.
+	// the key is missing, which the *twapi.Date fields cannot express. It
+	// removes every tag on an empty list, which omitempty drops from TagIDs.
+	// These fields shadow them in the encoding.
 	task := struct {
 		TaskUpdateRequest
 		StartAt json.RawMessage `json:"startAt,omitempty"`
 		DueAt   json.RawMessage `json:"dueAt,omitempty"`
+		TagIDs  *[]int64        `json:"tagIds,omitempty"`
 	}{TaskUpdateRequest: t}
+	switch {
+	case t.ClearTags:
+		task.TagIDs = &[]int64{}
+	case len(t.TagIDs) > 0:
+		task.TagIDs = &t.TagIDs
+	}
 	var err error
 	if task.StartAt, err = nullableDate(t.StartAt, t.ClearStartAt); err != nil {
 		return nil, fmt.Errorf("failed to encode start date: %w", err)

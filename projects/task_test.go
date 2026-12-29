@@ -1381,3 +1381,105 @@ func TestTaskUpdateClearDates(t *testing.T) {
 		t.Errorf("expected no dates, got start %v and due %v", task.Task.StartAt, task.Task.DueAt)
 	}
 }
+
+// TestTaskUpdateTagsRequestGeneration pins the three states of a task's tags on
+// the wire: the endpoint removes every tag on an empty list and keeps them when
+// the key is missing, so the two must not collapse into one.
+func TestTaskUpdateTagsRequestGeneration(t *testing.T) {
+	tests := []struct {
+		name    string
+		modify  func(*projects.TaskUpdateRequest)
+		want    string
+		wantErr bool
+	}{{
+		name:   "unset",
+		modify: func(*projects.TaskUpdateRequest) {},
+	}, {
+		name:   "empty",
+		modify: func(req *projects.TaskUpdateRequest) { req.TagIDs = []int64{} },
+	}, {
+		name:   "set",
+		modify: func(req *projects.TaskUpdateRequest) { req.TagIDs = []int64{111, 222} },
+		want:   "[111,222]",
+	}, {
+		name:   "cleared",
+		modify: func(req *projects.TaskUpdateRequest) { req.ClearTags = true },
+		want:   "[]",
+	}, {
+		name: "clear and set",
+		modify: func(req *projects.TaskUpdateRequest) {
+			req.TagIDs, req.ClearTags = []int64{111}, true
+		},
+		wantErr: true,
+	}}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := projects.NewTaskUpdateRequest(12345)
+			req.Name = new("test")
+			tt.modify(&req)
+
+			httpReq, err := req.HTTPRequest(context.Background(), "https://test.teamwork.com")
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected an error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error creating HTTP request: %s", err)
+			}
+			body, err := io.ReadAll(httpReq.Body)
+			if err != nil {
+				t.Fatalf("failed to read request body: %s", err)
+			}
+			var payload struct {
+				Task map[string]json.RawMessage `json:"task"`
+			}
+			if err := json.Unmarshal(body, &payload); err != nil {
+				t.Fatalf("failed to decode request body %q: %s", body, err)
+			}
+			if string(payload.Task["name"]) != `"test"` {
+				t.Errorf("other fields must still reach the wire (body %q)", body)
+			}
+			if got := string(payload.Task["tagIds"]); got != tt.want {
+				t.Errorf("tagIds: got %q, want %q; body %q", got, tt.want, body)
+			}
+		})
+	}
+}
+
+func TestTaskUpdateClearTags(t *testing.T) {
+	if engine == nil {
+		t.Skip("Skipping test because the engine is not initialized")
+	}
+
+	taskID, taskCleanup, err := createTask(t, testResources.TasklistID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(taskCleanup)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	t.Cleanup(cancel)
+
+	set := projects.NewTaskUpdateRequest(taskID)
+	set.TagIDs = []int64{testResources.TagID}
+	if _, err := projects.TaskUpdate(ctx, engine, set); err != nil {
+		t.Fatalf("failed to set the tags: %s", err)
+	}
+
+	unset := projects.NewTaskUpdateRequest(taskID)
+	unset.ClearTags = true
+	if _, err := projects.TaskUpdate(ctx, engine, unset); err != nil {
+		t.Fatalf("failed to clear the tags: %s", err)
+	}
+
+	task, err := projects.TaskGet(ctx, engine, projects.NewTaskGetRequest(taskID))
+	if err != nil {
+		t.Fatalf("failed to read the task: %s", err)
+	}
+	if len(task.Task.Tags) != 0 {
+		t.Errorf("expected no tags, got %v", task.Task.Tags)
+	}
+}
